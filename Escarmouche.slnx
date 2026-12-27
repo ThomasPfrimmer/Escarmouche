@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="Escarmouche.Core.Tests/Escarmouche.Core.Tests.csproj" />
+  <Project Path="Escarmouche.Core/Escarmouche.Core.csproj" />
+  <Project Path="Escarmouche.Simulation/Escarmouche.Simulation.csproj" />
+  <Project Path="Escarmouche.Web/Escarmouche.Web.csproj" />
+</Solution>

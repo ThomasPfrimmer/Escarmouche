@@ -1,0 +1,55 @@
+.fiche {
+    border-top: 4px solid var(--couleur);
+    padding: 0 1rem 1rem;
+    background: #fff;
+}
+
+.premier {
+    --couleur: #1f5fa8;
+}
+
+.second {
+    --couleur: #b3401f;
+}
+
+h3 {
+    margin: 0.75rem 0 0;
+    color: var(--couleur);
+}
+
+p {
+    margin: 0.4rem 0;
+}
+
+.choix {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.duel {
+    margin: 0.75rem 0;
+    padding-top: 0.5rem;
+    border-top: 1px solid #ddd6c4;
+}
+
+.points {
+    margin-top: 0.5rem;
+}
+
+output {
+    min-width: 2rem;
+    text-align: center;
+    font-weight: 600;
+}
+
+button[aria-pressed="true"] {
+    background: var(--couleur);
+    border-color: var(--couleur);
+    color: #fff;
+}
+
+.aide {
+    color: #5c5648;
+}

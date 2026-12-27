@@ -1,0 +1,233 @@
+@page "/affrontement"
+@using System.Globalization
+
+<PageTitle>Affrontement – Escarmouche</PageTitle>
+
+<a href="">Retour à l'accueil</a>
+<h1>Affrontement</h1>
+<p>Mode test à deux joueurs : donnez les ordres des deux camps, puis exécutez le tour.</p>
+
+<div class="cadre">
+    <svg class="terrain" viewBox="0 0 @N(Arene.Largeur) @N(Arene.Hauteur)" role="img"
+         aria-label="Terrain vu du dessus" @onclick="ChoisirDestination">
+        @foreach (var duel in _etat.Duels)
+        {
+            var premier = _etat.Pions[duel.Premier].Position;
+            var second = _etat.Pions[duel.Second].Position;
+            <line class="lien" x1="@N(premier.X)" y1="@N(premier.Y)" x2="@N(second.X)" y2="@N(second.Y)" />
+        }
+        @for (var i = 0; i < _etat.Pions.Count; i++)
+        {
+            var pion = _etat.Pions[i];
+            if (EstLibre(i) && _ordres[i].Destination is { } cible)
+            {
+                <line class="trajet @Classe(pion.Camp)" x1="@N(pion.Position.X)" y1="@N(pion.Position.Y)"
+                      x2="@N(cible.X)" y2="@N(cible.Y)" />
+                <circle class="arrivee @Classe(pion.Camp)" cx="@N(cible.X)" cy="@N(cible.Y)" r="0.45" />
+            }
+        }
+        @for (var i = 0; i < _etat.Pions.Count; i++)
+        {
+            var pion = _etat.Pions[i];
+            <g @key="i" class="pion @Classe(pion.Camp) @(pion.EstActif ? "" : "hors-de-combat")"
+               style="transform: translate(@N(pion.Position.X)px, @N(pion.Position.Y)px)">
+                <circle r="0.45" class="@(_selection == i ? "selection" : "")" />
+                <text y="0.17">@Repere(pion.Combattant.Nom)</text>
+            </g>
+        }
+    </svg>
+</div>
+
+<p>Tour @_etat.Tour</p>
+
+@foreach (var duel in _etat.Duels)
+{
+    var meneur = duel.Jauge >= 0 ? Cote.Premier : Cote.Second;
+    <div class="ligne-jauge" @key="(duel.Premier, duel.Second)">
+        <span>@Nom(duel.Premier)</span>
+        <div class="jauge" role="img" aria-label="@DecrireJauge(duel)" title="@DecrireJauge(duel)">
+            <div class="valeur @Classe(meneur)" style="width: @N(Math.Abs(duel.Jauge) / Regles.Seuil * 50)%"></div>
+        </div>
+        <span>@Nom(duel.Second)</span>
+    </div>
+}
+
+@if (_etat.EstTermine)
+{
+    <p role="status">
+        <strong>
+            @(_etat.Vainqueur switch
+            {
+                Cote.Premier => $"Les Bleus remportent l'affrontement en {_etat.Tour} tours.",
+                Cote.Second => $"Les Rouges remportent l'affrontement en {_etat.Tour} tours.",
+                _ => $"Plus personne n'est debout après {_etat.Tour} tours.",
+            })
+        </strong>
+    </p>
+}
+else
+{
+    <button type="button" class="executer" @onclick="Executer">Exécuter le tour</button>
+}
+
+<div class="camps">
+    @foreach (var camp in new[] { Cote.Premier, Cote.Second })
+    {
+        <div class="camp">
+            @for (var i = 0; i < _etat.Pions.Count; i++)
+            {
+                var pion = i;
+                if (_etat.Pions[pion].Camp == camp)
+                {
+                    <FicheCombattant @key="pion"
+                                     Moteur="_moteur"
+                                     Regles="Regles"
+                                     Etat="_etat"
+                                     Pion="pion"
+                                     Classe="@Classe(camp)"
+                                     Ordre="_ordres[pion]"
+                                     OrdreChanged="ordre => _ordres[pion] = ordre"
+                                     Selectionne="_selection == pion"
+                                     OnSelection="() => _selection = pion"
+                                     OnAvancer="() => _ordres[pion] = _moteur.ProposerOrdres(_etat)[pion]" />
+                }
+            }
+        </div>
+    }
+</div>
+
+<h2>Journal</h2>
+@if (_journal.Count == 0)
+{
+    <p>Aucun tour joué.</p>
+}
+<ol reversed>
+    @foreach (var phrases in Enumerable.Reverse(_journal))
+    {
+        <li>
+            @foreach (var phrase in phrases)
+            {
+                <div>@phrase</div>
+            }
+        </li>
+    }
+</ol>
+
+<h2>Nouveau combat</h2>
+@foreach (var reglage in _reglages)
+{
+    <fieldset class="reglages">
+        <legend>@reglage.Nom</legend>
+        <label>Combattants <input type="number" min="1" max="@EffectifMax" @bind="reglage.Effectif" /></label>
+        <label>Capacité <input type="number" min="0" step="0.5" @bind="reglage.Capacite" /></label>
+        <label>Défense de base <input type="number" min="0" step="0.5" @bind="reglage.Defense" /></label>
+    </fieldset>
+}
+<div class="reglages">
+    <label>Graine <input type="number" @bind="_graine" /></label>
+    <button type="button" @onclick="Demarrer">Démarrer</button>
+    <button type="button" @onclick="TirerGraine">Autre graine</button>
+</div>
+<p>Une même graine et les mêmes ordres rejouent le même combat.</p>
+
+@code {
+    // Échelle de la feuille de style : 800 pixels pour 20 mètres.
+    private const double PixelsParMetre = 40;
+    private const int EffectifMax = 3;
+
+    private static readonly Terrain Arene = new(20, 12);
+    private static readonly ReglesDuel Regles = ReglesDuel.ParDefaut;
+
+    private readonly MoteurAffrontement _moteur = new(Regles, ReglesDeplacement.ParDefaut);
+    private readonly Reglage[] _reglages = [new("Bleu"), new("Rouge")];
+    private readonly List<IReadOnlyList<string>> _journal = [];
+
+    private EtatAffrontement _etat = null!;
+    private Ordre[] _ordres = [];
+    private Random _alea = null!;
+    private int? _selection;
+    private int _graine = Random.Shared.Next(1, 10_000);
+
+    protected override void OnInitialized() => Demarrer();
+
+    private void Demarrer()
+    {
+        _alea = new Random(_graine);
+        _journal.Clear();
+        _selection = null;
+        _etat = _moteur.Demarrer(
+            Arene, [.. Deployer(_reglages[0], Cote.Premier, 4), .. Deployer(_reglages[1], Cote.Second, 16)]);
+        PreparerTour();
+    }
+
+    private static IEnumerable<Pion> Deployer(Reglage reglage, Cote camp, double x)
+    {
+        reglage.Effectif = Math.Clamp(reglage.Effectif, 1, EffectifMax);
+        reglage.Capacite = Math.Max(0, reglage.Capacite);
+        reglage.Defense = Math.Max(0, reglage.Defense);
+        return Enumerable.Range(1, reglage.Effectif).Select(i => new Pion(
+            new Combattant(
+                reglage.Effectif == 1 ? reglage.Nom : $"{reglage.Nom} {i}", reglage.Capacite, reglage.Defense),
+            new Position(x, Arene.Hauteur * i / (reglage.Effectif + 1)),
+            camp));
+    }
+
+    private void TirerGraine()
+    {
+        _graine = Random.Shared.Next(1, 10_000);
+        Demarrer();
+    }
+
+    private void Executer()
+    {
+        var tour = _moteur.Executer(_etat, _ordres, _alea);
+        _journal.Add(Libelles.Decrire(_etat, _ordres, tour));
+        _etat = tour.Etat;
+        PreparerTour();
+    }
+
+    private void PreparerTour()
+    {
+        _ordres = _moteur.ProposerOrdres(_etat);
+        if (_selection is not { } selection || !EstLibre(selection))
+        {
+            _selection = Enumerable.Range(0, _etat.Pions.Count).Where(EstLibre).Select(i => (int?)i).FirstOrDefault();
+        }
+    }
+
+    private void ChoisirDestination(MouseEventArgs clic)
+    {
+        if (_selection is not { } pion)
+        {
+            return;
+        }
+
+        var cible = new Position(clic.OffsetX / PixelsParMetre, clic.OffsetY / PixelsParMetre);
+        _ordres[pion] = _ordres[pion] with { Destination = _moteur.LimiterDestination(_etat, pion, cible) };
+    }
+
+    /// <summary>Le pion peut se déplacer librement ce tour-ci.</summary>
+    private bool EstLibre(int pion) => !_etat.EstTermine && _etat.Pions[pion].EstActif && !_etat.EstAuContact(pion);
+
+    private string Nom(int pion) => _etat.Pions[pion].Combattant.Nom;
+
+    private string DecrireJauge(Duel duel) => duel.Jauge == 0
+        ? "Aucun avantage"
+        : $"Avantage de {Nom(duel.Jauge > 0 ? duel.Premier : duel.Second)} : {Math.Abs(duel.Jauge):F1} sur {Regles.Seuil}";
+
+    /// <summary>Initiales affichées sur le pion : « Bleu 1 » donne « B1 ».</summary>
+    private static string Repere(string nom) => string.Concat(nom.Split(' ').Select(mot => mot[0]));
+
+    private static string Classe(Cote cote) => cote == Cote.Premier ? "premier" : "second";
+
+    // SVG et CSS exigent le point décimal, quelle que soit la langue du navigateur.
+    private static string N(double valeur) => valeur.ToString("0.###", CultureInfo.InvariantCulture);
+
+    private sealed class Reglage(string nom)
+    {
+        public string Nom => nom;
+        public int Effectif { get; set; } = 2;
+        public double Capacite { get; set; } = 5;
+        public double Defense { get; set; } = 3;
+    }
+}
