@@ -1,44 +1,69 @@
 @page "/affrontement"
 @using System.Globalization
+@implements IDisposable
 
 <PageTitle>Affrontement – Escarmouche</PageTitle>
 
 <a href="">Retour à l'accueil</a>
 <h1>Affrontement</h1>
-<p>Mode test à deux joueurs : donnez les ordres des deux camps, puis exécutez le tour.</p>
+<p>Mode test à deux joueurs : un tour se joue toutes les @DureeTour.TotalSeconds secondes. Mettez en pause pour changer les ordres.</p>
 
 <div class="cadre">
     <svg class="terrain" viewBox="0 0 @N(Arene.Largeur) @N(Arene.Hauteur)" role="img"
          aria-label="Terrain vu du dessus" @onclick="ChoisirDestination">
-        @foreach (var duel in _etat.Duels)
-        {
-            var premier = _etat.Pions[duel.Premier].Position;
-            var second = _etat.Pions[duel.Second].Position;
-            <line class="lien" x1="@N(premier.X)" y1="@N(premier.Y)" x2="@N(second.X)" y2="@N(second.Y)" />
-        }
         @for (var i = 0; i < _etat.Pions.Count; i++)
         {
             var pion = _etat.Pions[i];
             if (EstLibre(i) && _ordres[i].Destination is { } cible)
             {
+                var arrivee = _moteur.LimiterDestination(_etat, i, cible);
                 <line class="trajet @Classe(pion.Camp)" x1="@N(pion.Position.X)" y1="@N(pion.Position.Y)"
                       x2="@N(cible.X)" y2="@N(cible.Y)" />
-                <circle class="arrivee @Classe(pion.Camp)" cx="@N(cible.X)" cy="@N(cible.Y)" r="0.45" />
+                <circle class="arrivee @Classe(pion.Camp)" cx="@N(arrivee.X)" cy="@N(arrivee.Y)" r="@N(Fleche.RayonPion)" />
+                @if (arrivee.DistanceVers(cible) > 0.01)
+                {
+                    <circle class="terme @Classe(pion.Camp)" cx="@N(cible.X)" cy="@N(cible.Y)" r="0.12" />
+                }
             }
+        }
+        @foreach (var fleche in Fleche.Tracer(_etat, _ordres))
+        {
+            <polygon @key="(_etat.Tour, fleche.Auteur, fleche.Cible)"
+                     class="fleche @Classe(_etat.Pions[fleche.Auteur].Camp)" points="@fleche.Contour" />
         }
         @for (var i = 0; i < _etat.Pions.Count; i++)
         {
             var pion = _etat.Pions[i];
             <g @key="i" class="pion @Classe(pion.Camp) @(pion.EstActif ? "" : "hors-de-combat")"
                style="transform: translate(@N(pion.Position.X)px, @N(pion.Position.Y)px)">
-                <circle r="0.45" class="@(_selection == i ? "selection" : "")" />
-                <text y="0.17">@Repere(pion.Combattant.Nom)</text>
+                <circle r="@N(Fleche.RayonPion)" class="@(_selection == i ? "selection" : "")" />
+                <text y="0.14">@Repere(pion.Combattant.Nom)</text>
             </g>
         }
     </svg>
 </div>
 
-<p>Tour @_etat.Tour</p>
+@if (!_etat.EstTermine)
+{
+    <div class="cadence">
+        @if (EnCours)
+        {
+            <button type="button" class="principal" @onclick="Suspendre">Pause</button>
+        }
+        else
+        {
+            <button type="button" class="principal" @onclick="Lancer">@(_etat.Tour == 0 ? "Lancer le combat" : "Reprendre")</button>
+        }
+        <button type="button" disabled="@EnCours" @onclick="Executer">Jouer un seul tour</button>
+        <span>Tour @_etat.Tour</span>
+        <div class="attente" aria-hidden="true">
+            @if (EnCours)
+            {
+                <div @key="_etat.Tour" class="ecoule" style="animation-duration: @N(DureeTour.TotalSeconds)s"></div>
+            }
+        </div>
+    </div>
+}
 
 @foreach (var duel in _etat.Duels)
 {
@@ -65,10 +90,6 @@
         </strong>
     </p>
 }
-else
-{
-    <button type="button" class="executer" @onclick="Executer">Exécuter le tour</button>
-}
 
 <div class="camps">
     @foreach (var camp in new[] { Cote.Premier, Cote.Second })
@@ -86,10 +107,12 @@ else
                                      Pion="pion"
                                      Classe="@Classe(camp)"
                                      Ordre="_ordres[pion]"
-                                     OrdreChanged="ordre => _ordres[pion] = ordre"
+                                     OrdreChanged="ordre => ChangerOrdre(pion, ordre)"
+                                     Conserve="_conserves.Contains(pion)"
+                                     Modifiable="!EnCours"
                                      Selectionne="_selection == pion"
                                      OnSelection="() => _selection = pion"
-                                     OnAvancer="() => _ordres[pion] = _moteur.ProposerOrdres(_etat)[pion]" />
+                                     OnParDefaut="() => RetablirOrdre(pion)" />
                 }
             }
         </div>
@@ -125,7 +148,7 @@ else
 }
 <div class="reglages">
     <label>Graine <input type="number" @bind="_graine" /></label>
-    <button type="button" @onclick="Demarrer">Démarrer</button>
+    <button type="button" @onclick="Demarrer">Préparer le combat</button>
     <button type="button" @onclick="TirerGraine">Autre graine</button>
 </div>
 <p>Une même graine et les mêmes ordres rejouent le même combat.</p>
@@ -134,6 +157,8 @@ else
     // Échelle de la feuille de style : 800 pixels pour 20 mètres.
     private const double PixelsParMetre = 40;
     private const int EffectifMax = 3;
+
+    private static readonly TimeSpan DureeTour = TimeSpan.FromSeconds(3);
 
     private static readonly Terrain Arene = new(20, 12);
     private static readonly ReglesDuel Regles = ReglesDuel.ParDefaut;
@@ -144,17 +169,65 @@ else
 
     private EtatAffrontement _etat = null!;
     private Ordre[] _ordres = [];
+
+    /// <summary>Pions dont l'ordre vient du joueur : il est conservé tant que la situation ne change pas.</summary>
+    private readonly HashSet<int> _conserves = [];
     private Random _alea = null!;
     private int? _selection;
+    private CancellationTokenSource? _cadence;
     private int _graine = Random.Shared.Next(1, 10_000);
+
+    private bool EnCours => _cadence is not null;
 
     protected override void OnInitialized() => Demarrer();
 
+    public void Dispose() => Suspendre();
+
+    /// <summary>Enchaîne les tours jusqu'à la pause ou la fin du combat.</summary>
+    private async Task Lancer()
+    {
+        if (EnCours || _etat.EstTermine)
+        {
+            return;
+        }
+
+        var cadence = _cadence = new CancellationTokenSource();
+        try
+        {
+            while (!_etat.EstTermine)
+            {
+                await Task.Delay(DureeTour, cadence.Token);
+                Executer();
+
+                // Blazor ne redessine pas entre deux tours de boucle : sans cet appel, l'écran reste figé.
+#pragma warning disable BL0012
+                StateHasChanged();
+#pragma warning restore BL0012
+            }
+
+            Suspendre();
+        }
+        catch (OperationCanceledException) when (cadence.IsCancellationRequested)
+        {
+            // Pause, nouveau combat ou page quittée.
+        }
+    }
+
+    private void Suspendre()
+    {
+        _cadence?.Cancel();
+        _cadence?.Dispose();
+        _cadence = null;
+    }
+
+    /// <summary>Prépare un nouveau combat, en pause.</summary>
     private void Demarrer()
     {
+        Suspendre();
         _alea = new Random(_graine);
         _journal.Clear();
         _selection = null;
+        _conserves.Clear();
         _etat = _moteur.Demarrer(
             Arene, [.. Deployer(_reglages[0], Cote.Premier, 4), .. Deployer(_reglages[1], Cote.Second, 16)]);
         PreparerTour();
@@ -182,28 +255,47 @@ else
     {
         var tour = _moteur.Executer(_etat, _ordres, _alea);
         _journal.Add(Libelles.Decrire(_etat, _ordres, tour));
+        _conserves.RemoveWhere(i => !MoteurAffrontement.ResteValable(_ordres[i], i, _etat, tour.Etat));
         _etat = tour.Etat;
         PreparerTour();
     }
 
     private void PreparerTour()
     {
-        _ordres = _moteur.ProposerOrdres(_etat);
+        var proposes = _moteur.ProposerOrdres(_etat);
+        foreach (var i in _conserves)
+        {
+            proposes[i] = _ordres[i];
+        }
+
+        _ordres = proposes;
         if (_selection is not { } selection || !EstLibre(selection))
         {
             _selection = Enumerable.Range(0, _etat.Pions.Count).Where(EstLibre).Select(i => (int?)i).FirstOrDefault();
         }
     }
 
+    private void ChangerOrdre(int pion, Ordre ordre)
+    {
+        _ordres[pion] = ordre;
+        _conserves.Add(pion);
+    }
+
+    private void RetablirOrdre(int pion)
+    {
+        _conserves.Remove(pion);
+        _ordres[pion] = _moteur.ProposerOrdres(_etat)[pion];
+    }
+
     private void ChoisirDestination(MouseEventArgs clic)
     {
-        if (_selection is not { } pion)
+        if (EnCours || _selection is not { } pion)
         {
             return;
         }
 
         var cible = new Position(clic.OffsetX / PixelsParMetre, clic.OffsetY / PixelsParMetre);
-        _ordres[pion] = _ordres[pion] with { Destination = _moteur.LimiterDestination(_etat, pion, cible) };
+        ChangerOrdre(pion, _ordres[pion] with { Destination = Arene.Borner(cible) });
     }
 
     /// <summary>Le pion peut se déplacer librement ce tour-ci.</summary>

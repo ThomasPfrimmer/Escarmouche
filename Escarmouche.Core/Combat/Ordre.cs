@@ -25,6 +25,12 @@ public sealed record Ordre
 
     public double PointsAffectes => Affectations.Values.Sum(a => a.Points);
 
+    /// <summary>Points investis pour attaquer cet adversaire, ou zéro si l'ordre n'est pas de l'attaquer.</summary>
+    public double PointsAttaque(int adversaire) =>
+        !Rompt && Affectations.GetValueOrDefault(adversaire) is { Manoeuvre: Manoeuvre.Attaquer } affectation
+            ? affectation.Points
+            : 0;
+
     public Ordre Affecter(int adversaire, Affectation affectation) =>
         this with { Affectations = new Dictionary<int, Affectation>(Affectations) { [adversaire] = affectation } };
 }

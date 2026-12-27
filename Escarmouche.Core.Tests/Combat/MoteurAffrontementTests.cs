@@ -210,6 +210,63 @@ public class MoteurAffrontementTests
     }
 
     [Fact]
+    public void Un_ordre_reste_valable_tant_que_la_situation_ne_change_pas()
+    {
+        var etat = Etat(Pion(A, 8, 6), Pion(B, 9.5, 6));
+        var parer = Contre(1, Manoeuvre.Parer);
+
+        var apres = Executer(etat, parer, Contre(0, Manoeuvre.Attaquer)).Etat;
+
+        Assert.True(MoteurAffrontement.ResteValable(parer, 0, etat, apres));
+    }
+
+    [Fact]
+    public void Une_blessure_annule_l_ordre_du_blesse_seulement()
+    {
+        var etat = Etat(Pion(A, 8, 6), Pion(B, 9.5, 6));
+        var blesse = etat with
+        {
+            Pions = [etat.Pions[0] with { Combattant = etat.Pions[0].Combattant.Subir(Blessure.Legere) }, etat.Pions[1]],
+        };
+
+        Assert.False(MoteurAffrontement.ResteValable(Contre(1, Manoeuvre.Parer), 0, etat, blesse));
+        Assert.True(MoteurAffrontement.ResteValable(Contre(0, Manoeuvre.Parer), 1, etat, blesse));
+    }
+
+    [Fact]
+    public void Un_nouvel_adversaire_ou_un_contact_rompu_annule_l_ordre()
+    {
+        var seul = Etat(Pion(A, 10, 6), Pion(B, 11.5, 6), Pion(B, 4, 6));
+        var encercle = Etat(Pion(A, 10, 6), Pion(B, 11.5, 6), Pion(B, 8.5, 6));
+
+        Assert.False(MoteurAffrontement.ResteValable(Contre(1, Manoeuvre.Parer), 0, seul, encercle));
+        Assert.False(MoteurAffrontement.ResteValable(Contre(1, Manoeuvre.Parer), 0, encercle, seul));
+    }
+
+    [Fact]
+    public void Rompre_ne_vaut_que_pour_un_tour()
+    {
+        var etat = Etat(Pion(A, 8, 6), Pion(B, 9.5, 6));
+
+        Assert.False(MoteurAffrontement.ResteValable(Rompre, 0, etat, etat));
+    }
+
+    [Fact]
+    public void Une_destination_lointaine_reste_valable_jusqu_a_l_arrivee()
+    {
+        var etat = Etat(Pion(A, 2, 3), Pion(B, 18, 10));
+        var ordre = AllerVers(7, 3);
+
+        var enRoute = Executer(etat, ordre, Attendre).Etat;
+        var arrive = Executer(enRoute, ordre, Attendre).Etat;
+
+        Assert.True(MoteurAffrontement.ResteValable(ordre, 0, etat, enRoute));
+        Assert.Equal(new Position(7, 3), arrive.Pions[0].Position);
+        Assert.False(MoteurAffrontement.ResteValable(ordre, 0, enRoute, arrive));
+        Assert.True(MoteurAffrontement.ResteValable(Attendre, 1, enRoute, arrive));
+    }
+
+    [Fact]
     public void Un_combattant_hors_de_combat_quitte_ses_duels()
     {
         var etat = AvecJauge(Etat(Pion(A, 8, 6), Pion(B, 9.5, 6)), 4.5);

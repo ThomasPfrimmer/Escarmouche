@@ -53,3 +53,15 @@ button[aria-pressed="true"] {
 .aide {
     color: #5c5648;
 }
+
+fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+/* Hauteur fixe : la fiche ne bouge pas quand le bouton apparaît. */
+.origine {
+    min-height: 2.75rem;
+}

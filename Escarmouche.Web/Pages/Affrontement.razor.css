@@ -36,7 +36,7 @@
     }
 
     .pion text {
-        font-size: 0.5px;
+        font-size: 0.4px;
         font-weight: 600;
         text-anchor: middle;
         fill: #fff;
@@ -47,9 +47,16 @@
     stroke-width: 0.1;
 }
 
-.lien {
-    stroke: #2b2820;
-    stroke-width: 0.06;
+/* Les flèches attendent la fin du déplacement des pions. */
+.fleche {
+    fill: var(--couleur);
+    animation: apparition 0.2s 0.6s backwards;
+}
+
+@keyframes apparition {
+    from {
+        opacity: 0;
+    }
 }
 
 .trajet {
@@ -62,6 +69,10 @@
     fill: none;
     stroke: var(--couleur);
     stroke-width: 0.08;
+}
+
+.terme {
+    fill: var(--couleur);
 }
 
 .ligne-jauge {
@@ -141,15 +152,47 @@ fieldset.reglages {
         font: inherit;
     }
 
-.executer {
+.cadence {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    max-width: 800px;
     margin: 1rem 0;
+}
+
+.principal {
+    min-width: 11rem;
     background: #2b2820;
     color: #fff;
     font-size: 1.1rem;
 }
 
+.attente {
+    flex: 1 1 8rem;
+    height: 0.5rem;
+    background: #ddd6c4;
+}
+
+.ecoule {
+    height: 100%;
+    background: #2b2820;
+    transform-origin: left;
+    animation: ecoulement linear both;
+}
+
+@keyframes ecoulement {
+    from {
+        transform: scaleX(0);
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .pion, .valeur {
         transition: none;
+    }
+
+    .fleche {
+        animation: none;
     }
 }

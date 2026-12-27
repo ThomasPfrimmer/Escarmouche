@@ -65,6 +65,27 @@ public sealed class MoteurAffrontement(ReglesDuel reglesDuel, ReglesDeplacement 
         return ordres;
     }
 
+    /// <summary>
+    /// Indique si un ordre donné par le joueur vaut encore au tour suivant. Il cesse de valoir quand la
+    /// situation du pion change : blessure, adversaires au contact différents ou destination atteinte.
+    /// Rompre ne vaut que pour un tour.
+    /// </summary>
+    public static bool ResteValable(Ordre ordre, int pion, EtatAffrontement avant, EtatAffrontement apres)
+    {
+        if (ordre.Rompt || apres.EstTermine
+            || avant.Pions[pion].Combattant.Etat != apres.Pions[pion].Combattant.Etat
+            || !Adversaires(avant).SetEquals(Adversaires(apres)))
+        {
+            return false;
+        }
+
+        return apres.EstAuContact(pion)
+            || ordre.Destination is not { } cible
+            || apres.Pions[pion].Position.DistanceVers(apres.Terrain.Borner(cible)) > Tolerance;
+
+        HashSet<int> Adversaires(EtatAffrontement etat) => [.. etat.DuelsDe(pion).Select(d => d.Adversaire(pion))];
+    }
+
     public TourJoue Executer(EtatAffrontement etat, IReadOnlyList<Ordre> ordres, Random alea)
     {
         Verifier(etat, ordres);

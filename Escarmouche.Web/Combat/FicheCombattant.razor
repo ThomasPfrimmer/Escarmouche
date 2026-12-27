@@ -14,72 +14,84 @@
     {
         @* Plus aucun ordre à donner. *@
     }
-    else if (Etat.EstAuContact(Pion))
-    {
-        <div class="choix">
-            <button type="button" aria-pressed="@Presse(Ordre.Rompt)" disabled="@(!_peutRompre)"
-                    @onclick="() => Changer(Ordre with { Rompt = !Ordre.Rompt })">
-                Rompre
-            </button>
-            <span class="aide">
-                @(!_peutRompre ? "Impossible : pas de place pour reculer."
-                    : Ordre.Rompt ? "Recule face à tous ; points partagés en défense."
-                    : $"Points restants : {Restants}")
-            </span>
-        </div>
-
-        @if (!Ordre.Rompt)
-        {
-            @foreach (var duel in Etat.DuelsDe(Pion))
-            {
-                var adversaire = duel.Adversaire(Pion);
-                var affectation = Ordre.Affectations.GetValueOrDefault(adversaire);
-                var nom = Etat.Pions[adversaire].Combattant.Nom;
-                <div class="duel" @key="adversaire" role="group" aria-label="@Combattant.Nom contre @nom">
-                    <p><strong>Contre @nom</strong></p>
-                    <div class="choix">
-                        @foreach (var manoeuvre in Manoeuvres)
-                        {
-                            <button type="button" aria-pressed="@Presse(affectation.Manoeuvre == manoeuvre)"
-                                    title="@Libelles.Description(manoeuvre)"
-                                    @onclick="() => Changer(Ordre.Affecter(adversaire, affectation with { Manoeuvre = manoeuvre }))">
-                                @Libelles.Nom(manoeuvre)
-                            </button>
-                        }
-                    </div>
-                    <div class="choix points">
-                        <button type="button" aria-label="Retirer un demi-point contre @nom"
-                                disabled="@(affectation.Points <= 0)"
-                                @onclick="() => Changer(Ordre.Affecter(adversaire, affectation with { Points = affectation.Points - OrdreParDefaut.Pas }))">−</button>
-                        <output>@affectation.Points</output>
-                        <button type="button" aria-label="Ajouter un demi-point contre @nom"
-                                disabled="@(Restants < OrdreParDefaut.Pas)"
-                                @onclick="() => Changer(Ordre.Affecter(adversaire, affectation with { Points = affectation.Points + OrdreParDefaut.Pas }))">+</button>
-                        <span class="aide">@(affectation.Points > 0 ? "points" : "point : défense de base seule")</span>
-                    </div>
-                </div>
-            }
-            @if (Etat.DuelsDe(Pion).Count() == 1)
-            {
-                <label>
-                    <input type="checkbox" checked="@Ordre.Suit"
-                           @onchange="e => Changer(Ordre with { Suit = e.Value is true })" />
-                    En attaquant, suivre l'adversaire s'il rompt
-                </label>
-            }
-        }
-    }
     else
     {
-        <div class="choix" role="group" aria-label="Déplacement de @Combattant.Nom">
-            <button type="button" aria-pressed="@Presse(Selectionne)" @onclick="OnSelection">Choisir la destination</button>
-            <button type="button" @onclick="OnAvancer">Avancer</button>
-            <button type="button" @onclick="() => Changer(Ordre with { Destination = null })">Rester sur place</button>
-        </div>
-        @if (Selectionne)
-        {
-            <p class="aide">Cliquez sur le terrain.</p>
-        }
+        <fieldset disabled="@(!Modifiable)">
+            <div class="choix origine">
+                <span class="aide">@(!Conserve ? "Ordre par défaut" : Ordre.Rompt ? "Votre ordre, pour ce tour" : "Votre ordre, conservé")</span>
+                @if (Conserve)
+                {
+                    <button type="button" @onclick="OnParDefaut">Revenir à l'ordre par défaut</button>
+                }
+            </div>
+            @if (Etat.EstAuContact(Pion))
+            {
+                <div class="choix">
+                    <button type="button" aria-pressed="@Presse(Ordre.Rompt)" disabled="@(!_peutRompre)"
+                            @onclick="() => Changer(Ordre with { Rompt = !Ordre.Rompt })">
+                        Rompre
+                    </button>
+                    <span class="aide">
+                        @(!_peutRompre ? "Impossible : pas de place pour reculer."
+                            : Ordre.Rompt ? "Recule face à tous ; points partagés en défense."
+                            : $"Points restants : {Restants}")
+                    </span>
+                </div>
+
+                @if (!Ordre.Rompt)
+                {
+                    @foreach (var duel in Etat.DuelsDe(Pion))
+                    {
+                        var adversaire = duel.Adversaire(Pion);
+                        var affectation = Ordre.Affectations.GetValueOrDefault(adversaire);
+                        var nom = Etat.Pions[adversaire].Combattant.Nom;
+                        <div class="duel" @key="adversaire" role="group" aria-label="@Combattant.Nom contre @nom">
+                            <p><strong>Contre @nom</strong></p>
+                            <div class="choix">
+                                @foreach (var manoeuvre in Manoeuvres)
+                                {
+                                    <button type="button" aria-pressed="@Presse(affectation.Manoeuvre == manoeuvre)"
+                                            title="@Libelles.Description(manoeuvre)"
+                                            @onclick="() => Changer(Ordre.Affecter(adversaire, affectation with { Manoeuvre = manoeuvre }))">
+                                        @Libelles.Nom(manoeuvre)
+                                    </button>
+                                }
+                            </div>
+                            <div class="choix points">
+                                <button type="button" aria-label="Retirer un demi-point contre @nom"
+                                        disabled="@(affectation.Points <= 0)"
+                                        @onclick="() => Changer(Ordre.Affecter(adversaire, affectation with { Points = affectation.Points - OrdreParDefaut.Pas }))">−</button>
+                                <output>@affectation.Points</output>
+                                <button type="button" aria-label="Ajouter un demi-point contre @nom"
+                                        disabled="@(Restants < OrdreParDefaut.Pas)"
+                                        @onclick="() => Changer(Ordre.Affecter(adversaire, affectation with { Points = affectation.Points + OrdreParDefaut.Pas }))">+</button>
+                                <span class="aide">@(affectation.Points > 0 ? "points" : "point : défense de base seule")</span>
+                            </div>
+                        </div>
+                    }
+                    @if (Etat.DuelsDe(Pion).Count() == 1)
+                    {
+                        <label>
+                            <input type="checkbox" checked="@Ordre.Suit"
+                                   @onchange="e => Changer(Ordre with { Suit = e.Value is true })" />
+                            En attaquant, suivre l'adversaire s'il rompt
+                        </label>
+                    }
+                }
+            }
+            else
+            {
+                <div class="choix" role="group" aria-label="Déplacement de @Combattant.Nom">
+                    <button type="button" aria-pressed="@Presse(Selectionne)" @onclick="OnSelection">Choisir la destination</button>
+                    <button type="button" @onclick="OnParDefaut">Avancer</button>
+                    <button type="button" @onclick="() => Changer(Ordre with { Destination = null })">Rester sur place</button>
+                </div>
+                @if (Selectionne)
+                {
+                    <p class="aide">Cliquez sur le terrain.</p>
+                }
+            }
+        </fieldset>
     }
 </section>
 
@@ -96,9 +108,15 @@
     [Parameter, EditorRequired] public required Ordre Ordre { get; set; }
     [Parameter] public EventCallback<Ordre> OrdreChanged { get; set; }
     [Parameter] public EventCallback OnSelection { get; set; }
-    [Parameter] public EventCallback OnAvancer { get; set; }
+    [Parameter] public EventCallback OnParDefaut { get; set; }
     [Parameter] public string Classe { get; set; } = "";
     [Parameter] public bool Selectionne { get; set; }
+
+    /// <summary>L'ordre vient du joueur et reste en place tant que la situation ne change pas.</summary>
+    [Parameter] public bool Conserve { get; set; }
+
+    /// <summary>Les ordres ne se changent que lorsque la cadence est en pause.</summary>
+    [Parameter] public bool Modifiable { get; set; }
 
     private Combattant Combattant => Etat.Pions[Pion].Combattant;
 

@@ -21,6 +21,19 @@ public class OrdreParDefautTests
         Assert.Equal(5, affectations.Sum(a => a.Points));
     }
 
+    [Fact]
+    public void Seule_une_attaque_compte_comme_points_d_attaque()
+    {
+        var ordre = new Ordre()
+            .Affecter(1, new Affectation(Manoeuvre.Attaquer, 3))
+            .Affecter(2, new Affectation(Manoeuvre.Parer, 2));
+
+        Assert.Equal(3, ordre.PointsAttaque(1));
+        Assert.Equal(0, ordre.PointsAttaque(2));
+        Assert.Equal(0, ordre.PointsAttaque(3));
+        Assert.Equal(0, (ordre with { Rompt = true }).PointsAttaque(1));
+    }
+
     [Theory]
     [InlineData(5, 2, new[] { 2.5, 2.5 })]
     [InlineData(4.5, 2, new[] { 2.5, 2 })]
